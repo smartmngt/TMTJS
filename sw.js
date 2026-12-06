@@ -36,8 +36,10 @@ self.addEventListener('fetch', e => {
 
   if (isDoc) {
     // network-first: 최신 화면 우선, 오프라인이면 캐시로 폴백
+    // 새 앱에서 고침 (2026-12-06): 깃허브 페이지가 파일을 폰에 10분 두게 해서(max-age=600) 새로 올린 화면이 바로 안 왔음
+    //   → JS·CSS는 매번 서버에 바뀌었는지 물어봄(no-cache · 안 바뀌었으면 304로 가볍게). 화면 이동(index.html)은 옵션을 붙일 수 없어 그대로 — 내용이 안 바뀌는 파일
     e.respondWith(
-      fetch(req).then(res => {
+      fetch(req, req.mode === 'navigate' ? undefined : { cache: 'no-cache' }).then(res => {
         const copy = res.clone();
         caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {});
         return res;
