@@ -66,9 +66,13 @@ self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (_) { d = { body: e.data ? e.data.text() : '' }; }
   const title = d.title || 'TMT';
-  const opt = { body: d.body || '', icon: 'icon-192.png', data: { url: d.url || './' }, timestamp: d.ts || Date.now() };
+  // badge = 알림 앞의 작은 그림. 안드로이드가 투명한 곳만 보고 한 가지 색으로 칠한다 — 없으면 크롬 표시가 나옴 (사용자 2026-12-25)
+  const opt = { body: d.body || '', icon: 'icon-192.png', badge: 'badge.png', data: { url: d.url || './' }, timestamp: d.ts || Date.now() };
   if (d.tag) { opt.tag = d.tag; opt.renotify = true; }
-  e.waitUntil(self.registration.showNotification(title, opt));
+  // 열려 있는 앱에 '폰까지 왔다'고 알려 줌 — 시험 알림이 어디서 막혔는지 화면에 보여 주려고 (2026-12-25)
+  e.waitUntil(self.registration.showNotification(title, opt).finally(async () => {
+    for (const c of await self.clients.matchAll()) c.postMessage({ type: 'push', tag: d.tag });
+  }));
 });
 
 // 알림을 누르면: 열려 있는 TMT가 있으면 그 창을 앞으로 + 해당 화면으로, 없으면 새로 연다
