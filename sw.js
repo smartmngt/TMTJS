@@ -115,15 +115,19 @@ function b64uToU8(s) {
 self.addEventListener('pushsubscriptionchange', e => {
   e.waitUntil((async () => {
     try {
-      const raw = await idbGetSW('tmt2.al');
-      const c = raw ? JSON.parse(raw) : null;
-      if (!c || !c.key || !c.api || !c.vapid) return;
-      const sub = await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToU8(c.vapid) });
-      await fetch(c.api + '/alert/push/sub', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-owner-key': c.key },
-        body: JSON.stringify({ sub: sub.toJSON(), label: c.label || '기기', detail: c.detail || '' }),
-      });
+      const read = async k => { try { return JSON.parse(await idbGetSW(k)) || {}; } catch (_) { return {}; } };
+      const c = await read('tmt2.al'), f = await read('tmt2.finAl'); // 하락 알림 · 실적 알림 — 켜 둔 쪽만, 각자의 서버에 (구독은 하나를 같이 쓴다)
+      const al = c.key && c.api && c.vapid, fin = f.key && f.api && f.vapid;
+      if (!al && !fin) return;
+      const sub = (await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToU8((al ? c : f).vapid) })).toJSON();
+      await Promise.allSettled([
+        al && fetch(c.api + '/alert/push/sub', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-owner-key': c.key },
+          body: JSON.stringify({ sub, label: c.label || '기기', detail: c.detail || '' }),
+        }),
+        fin && fetch(f.api.replace(/tmt$/, 'tmt2-alert'), { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ op: 'sub', key: f.key, sub }) }),
+      ]);
     } catch (_) { /* 다음에 앱을 열면 앱이 다시 등록 */ }
   })());
 });
